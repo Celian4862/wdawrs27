@@ -196,7 +196,9 @@ export default function ActionPanel({
 								</div>
 							))}
 							<div className="relative inline-block">
-								{actionCount === 0 && !hurricaneDrawStatus && <PingCircle />}
+								{isYou && actionCount === 0 && !hurricaneDrawStatus && (
+									<PingCircle />
+								)}
 								<EndTurnModal
 									disabled={!isYou}
 									hurricaneDrawStatus={hurricaneDrawStatus}
