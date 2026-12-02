@@ -104,7 +104,7 @@ export default function ActionPanel({
 	const disabled = (action: (typeof actions)[number]) =>
 		!isYou ||
 		action.disableCondition ||
-		// || state.isDrawingHurricaneCards
+		!!hurricaneDrawStatus ||
 		actionCount === 0;
 
 	return (
@@ -156,10 +156,7 @@ export default function ActionPanel({
 											type="button"
 											disabled={disabled(action)}
 											onClick={() => {
-												if (
-													// state.isDrawingHurricaneCards ||
-													action.disableCondition
-												) {
+												if (hurricaneDrawStatus || action.disableCondition) {
 													return;
 												}
 												if (action.name === "Collect Part") {
@@ -216,12 +213,9 @@ export default function ActionPanel({
 												type="button"
 												disabled={disabled(action)}
 												onClick={() => {
-													// if (
-													// 	state.isDrawingHurricaneCards ||
-													// 	action.disableCondition
-													// ) {
-													// 	return;
-													// }
+													if (hurricaneDrawStatus || action.disableCondition) {
+														return;
+													}
 													// dispatch({
 													// 	type: "SELECT_ACTION",
 													// 	action:
