@@ -1,4 +1,9 @@
 import {
+	useIsMutating,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
+import {
 	AlertDialog,
 	AlertDialogAction,
 	AlertDialogCancel,
@@ -10,21 +15,43 @@ import {
 	AlertDialogTrigger,
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
+import { endTurn } from "#/server/game/helpers";
 import type { HurricaneDrawStatus } from "#/server/game/types";
 
 export default function EndTurnModal({
-	disabled,
+	gameId,
+	stateVersion,
+	isYou,
 	hurricaneDrawStatus,
 }: {
-	disabled: boolean;
+	gameId: string;
+	stateVersion: number;
+	isYou: boolean;
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
+	const queryClient = useQueryClient();
+	const gameKey = ["game", gameId];
+	const mutation = useMutation({
+		mutationFn: endTurn,
+		onMutate: async () => {
+			await queryClient.cancelQueries({ queryKey: gameKey });
+		},
+		onSuccess: (updatedGameState) => {
+			queryClient.setQueryData(gameKey, updatedGameState);
+		},
+		onError: (err) => {
+			console.error(err.message);
+			queryClient.invalidateQueries({ queryKey: gameKey });
+		},
+	});
+	const isAnyGameActionPending = useIsMutating({ mutationKey: gameKey }) > 0;
+
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
 				<Button
-					variant="outline"
-					disabled={disabled}
+					variant="destructive"
+					disabled={!isYou || mutation.isPending || isAnyGameActionPending}
 					className={`rounded-lg border bg-red-600/70 px-3 py-6 text-base font-semibold motion-safe:transition ${
 						hurricaneDrawStatus
 							? "cursor-not-allowed brightness-50"
@@ -47,7 +74,13 @@ export default function EndTurnModal({
 				<AlertDialogFooter className="*:p-6 *:text-xl">
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
 					<AlertDialogAction
-						onClick={() => {}}
+						disabled={!isYou || mutation.isPending || isAnyGameActionPending}
+						onClick={async () => {
+							if (mutation.isPending) {
+								return;
+							}
+							mutation.mutate({ data: { stateVersion } });
+						}}
 						className="bg-red-700 hover:bg-red-600 active:brightness-50"
 					>
 						Continue

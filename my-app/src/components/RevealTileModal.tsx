@@ -21,14 +21,14 @@ import type { HurricaneDrawStatus } from "#/server/game/types";
 export default function RevealTileModal({
 	gameId,
 	isYou,
-	actionCount,
+	hasNoActions,
 	revealed,
 	stateVersion,
 	hurricaneDrawStatus,
 }: {
 	gameId: string;
 	isYou: boolean;
-	actionCount: number;
+	hasNoActions: boolean;
 	revealed: boolean;
 	stateVersion: number;
 	hurricaneDrawStatus: HurricaneDrawStatus;
@@ -52,7 +52,7 @@ export default function RevealTileModal({
 	const disabled =
 		!isYou ||
 		mutation.isPending ||
-		actionCount === 0 ||
+		hasNoActions ||
 		revealed ||
 		!!hurricaneDrawStatus ||
 		isAnyGameActionPending;

@@ -13,7 +13,7 @@ import PlayerCards from "#/components/PlayerCards";
 import { sumSandPoints } from "#/server/board/helpers";
 import { getGameInfo, getUserInfo } from "#/server/game/helpers";
 import type { GameAction, GameInfo, SetGameAction } from "#/server/game/types";
-import { getCurrentPlayer } from "#/server/player/helpers";
+import { findPlayer, getCurrentPlayer } from "#/server/player/helpers";
 
 export const Route = createFileRoute("/$gameId/started")({
 	loader: async ({ params: { gameId } }) => {
@@ -91,16 +91,22 @@ function RouteComponent() {
 		return;
 	}
 
+	const hikerPlayer = findPlayer(gameState.players, "hiker");
+
 	return (
 		<div className="box-border grid w-screen grid-cols-1 gap-6 p-10 lg:h-dvh lg:grid-cols-11 lg:gap-10 lg:pb-0 xl:grid-cols-2">
 			<div className="flex h-full flex-col gap-4 lg:col-span-5 lg:min-h-0 lg:overflow-hidden lg:pb-10 xl:col-span-1">
 				<HurricaneMeter hurricaneMeter={gameState.hurricaneMeter} />
 				<div className="flex min-h-0 flex-1 items-center justify-center">
-					<Board
-						board={gameState.board}
-						selectedAction={selectedAction}
-						players={gameState.players}
-					/>
+					{gameState.players.length > 0 && (
+						<Board
+							board={gameState.board}
+							selectedAction={selectedAction}
+							players={gameState.players}
+							hikerPlayer={hikerPlayer}
+							hasNoActions={gameState.actionCount === 0}
+						/>
+					)}
 				</div>
 			</div>
 
@@ -114,6 +120,7 @@ function RouteComponent() {
 								actionCount={gameState.actionCount}
 								board={gameState.board}
 								players={gameState.players}
+								hikerPlayer={hikerPlayer}
 								isYou={
 									userInfo[getCurrentPlayer(gameState.players).roleKey]
 										?.isYou ?? false

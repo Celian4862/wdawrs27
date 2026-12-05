@@ -17,6 +17,7 @@ import { shuffleItemCards } from "../item/helpers";
 import {
 	assignPlayers,
 	getCurrentPlayer,
+	passTurn,
 	shufflePlayers,
 } from "../player/helpers";
 import { oneDayInSeconds } from "../shared/data";
@@ -377,7 +378,7 @@ export const revealTile = createServerFn({ method: "POST" })
 			board: revealTileHelper(gameState.board, currentPlayer),
 		};
 
-		const [insertResult] = await db.transaction(async (tx) => {
+		const [updateResult] = await db.transaction(async (tx) => {
 			return await tx
 				.update(gamesTable)
 				.set({ stateJSON: newGameState })
@@ -390,7 +391,58 @@ export const revealTile = createServerFn({ method: "POST" })
 				.returning();
 		});
 
-		if (!insertResult) {
+		if (!updateResult) {
+			throw new Error("Game state out of sync");
+		}
+
+		await setRedisCache(userInfo.gameId, newGameState);
+
+		return newGameState;
+	});
+
+export const endTurn = createServerFn({ method: "POST" })
+	.middleware([cookieMiddleware])
+	.validator(z.object({ stateVersion: z.number().min(0) }))
+	.handler(async ({ data: { stateVersion }, context: { token } }) => {
+		const [userInfo] = await db
+			.select({
+				role: usersTable.role,
+				gameId: usersTable.gameId,
+			})
+			.from(usersTable)
+			.where(eq(usersTable.token, token));
+
+		if (!userInfo) {
+			throw new Error("You must join a game first");
+		}
+
+		const gameInfo = await getGameInfo({ data: { gameId: userInfo.gameId } });
+		const { isAdmin, ...gameState } = gameInfo;
+		const currentPlayer = getCurrentPlayer(gameState.players);
+
+		if (currentPlayer.roleKey !== userInfo.role) {
+			throw new Error("It is not yet your turn");
+		}
+
+		const newGameState: GameState = {
+			...gameState,
+			players: passTurn(gameState.players),
+		};
+
+		const [updateResult] = await db.transaction(async (tx) => {
+			return await tx
+				.update(gamesTable)
+				.set({ stateJSON: newGameState })
+				.where(
+					and(
+						eq(gamesTable.id, userInfo.gameId),
+						eq(gamesTable.stateVersion, stateVersion),
+					),
+				)
+				.returning();
+		});
+
+		if (!updateResult) {
 			throw new Error("Game state out of sync");
 		}
 

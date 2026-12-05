@@ -11,12 +11,8 @@ import type {
 	SetGameAction,
 } from "#/server/game/types";
 import type { HurricaneCard } from "#/server/hurricane/types";
-import {
-	findPlayer,
-	getCurrentPlayer,
-	getRoleTitle,
-} from "#/server/player/helpers";
-import type { PlayerState } from "#/server/player/types";
+import { getCurrentPlayer, getRoleTitle } from "#/server/player/helpers";
+import type { ActivePlayer, PlayerState } from "#/server/player/types";
 import EndTurnModal from "./EndTurnModal";
 import RevealTileModal from "./RevealTileModal";
 
@@ -31,6 +27,7 @@ export default function ActionPanel({
 	actionCount,
 	board,
 	players,
+	hikerPlayer,
 	isYou,
 	selectedAction,
 	setSelectedAction,
@@ -42,6 +39,7 @@ export default function ActionPanel({
 	actionCount: number;
 	board: Board;
 	players: PlayerState;
+	hikerPlayer?: ActivePlayer;
 	isYou: boolean;
 	selectedAction: GameAction;
 	setSelectedAction: SetGameAction;
@@ -49,9 +47,8 @@ export default function ActionPanel({
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
 	const currentPlayer = getCurrentPlayer(players);
-	const hikerPlayer = findPlayer(players, "hiker");
-
 	const currentTileIndex = getCurrentTileIndex(board, currentPlayer);
+	const hasNoActions = actionCount === 0;
 
 	if (board[currentTileIndex].id === hurricaneId) {
 		throw new Error("Current tile is invalid");
@@ -143,7 +140,7 @@ export default function ActionPanel({
 										<RevealTileModal
 											gameId={gameId}
 											isYou={isYou}
-											actionCount={actionCount}
+											hasNoActions={hasNoActions}
 											revealed={
 												board[currentTileIndex].id !== 12 &&
 												board[currentTileIndex].revealed
@@ -197,7 +194,9 @@ export default function ActionPanel({
 									<PingCircle />
 								)}
 								<EndTurnModal
-									disabled={!isYou}
+									gameId={gameId}
+									stateVersion={stateVersion}
+									isYou={isYou}
 									hurricaneDrawStatus={hurricaneDrawStatus}
 								/>
 							</div>
