@@ -302,29 +302,35 @@ export const getUserInfo = createServerFn({ method: "GET" })
 		},
 	);
 
+async function turnValidation(token: string) {
+	const [userInfo] = await db
+		.select({
+			role: usersTable.role,
+			gameId: usersTable.gameId,
+		})
+		.from(usersTable)
+		.where(eq(usersTable.token, token));
+
+	if (!userInfo) {
+		throw new Error("You must join a game first");
+	}
+
+	const gameInfo = await getGameInfo({ data: { gameId: userInfo.gameId } });
+	const { isAdmin, ...gameState } = gameInfo;
+	const currentPlayer = getCurrentPlayer(gameState.players);
+
+	if (currentPlayer.roleKey !== userInfo.role) {
+		throw new Error("It is not yet your turn");
+	}
+
+	return { gameState, userInfo, currentPlayer };
+}
+
 export const revealTile = createServerFn({ method: "POST" })
 	.middleware([cookieMiddleware])
 	.validator(z.object({ stateVersion: z.number().min(0) }))
 	.handler(async ({ data: { stateVersion }, context: { token } }) => {
-		const [userInfo] = await db
-			.select({
-				role: usersTable.role,
-				gameId: usersTable.gameId,
-			})
-			.from(usersTable)
-			.where(eq(usersTable.token, token));
-
-		if (!userInfo) {
-			throw new Error("You must join a game first");
-		}
-
-		const gameInfo = await getGameInfo({ data: { gameId: userInfo.gameId } });
-		const { isAdmin, ...gameState } = gameInfo;
-		const currentPlayer = getCurrentPlayer(gameState.players);
-
-		if (currentPlayer.roleKey !== userInfo.role) {
-			throw new Error("It is not yet your turn");
-		}
+		const { gameState, userInfo, currentPlayer } = await turnValidation(token);
 
 		const currentTileIndex = getCurrentTileIndex(
 			gameState.board,
@@ -369,25 +375,7 @@ export const endTurn = createServerFn({ method: "POST" })
 	.middleware([cookieMiddleware])
 	.validator(z.object({ stateVersion: z.number().min(0) }))
 	.handler(async ({ data: { stateVersion }, context: { token } }) => {
-		const [userInfo] = await db
-			.select({
-				role: usersTable.role,
-				gameId: usersTable.gameId,
-			})
-			.from(usersTable)
-			.where(eq(usersTable.token, token));
-
-		if (!userInfo) {
-			throw new Error("You must join a game first");
-		}
-
-		const gameInfo = await getGameInfo({ data: { gameId: userInfo.gameId } });
-		const { isAdmin, ...gameState } = gameInfo;
-		const currentPlayer = getCurrentPlayer(gameState.players);
-
-		if (currentPlayer.roleKey !== userInfo.role) {
-			throw new Error("It is not yet your turn");
-		}
+		const { gameState, userInfo } = await turnValidation(token);
 
 		const newGameState: GameState = {
 			...gameState,
