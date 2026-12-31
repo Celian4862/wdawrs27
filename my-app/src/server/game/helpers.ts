@@ -326,6 +326,31 @@ async function turnValidation(token: string) {
 	return { gameState, userInfo, currentPlayer };
 }
 
+async function updateGameState(
+	newGameState: GameState,
+	gameId: string,
+	stateVersion: number,
+) {
+	const [updateResult] = await db.transaction(async (tx) => {
+		return await tx
+			.update(gamesTable)
+			.set({ stateJSON: newGameState })
+			.where(
+				and(
+					eq(gamesTable.id, gameId),
+					eq(gamesTable.stateVersion, stateVersion),
+				),
+			)
+			.returning();
+	});
+
+	if (!updateResult) {
+		throw new Error("Game state out of sync");
+	}
+
+	return newGameState;
+}
+
 export const revealTile = createServerFn({ method: "POST" })
 	.middleware([cookieMiddleware])
 	.validator(z.object({ stateVersion: z.number().min(0) }))
@@ -345,30 +370,15 @@ export const revealTile = createServerFn({ method: "POST" })
 			throw new Error("Tile is already revealed");
 		}
 
-		const newGameState: GameState = {
-			...gameState,
-			actionCount: gameState.actionCount - 1,
-			board: revealTileHelper(gameState.board, currentPlayer),
-		};
-
-		const [updateResult] = await db.transaction(async (tx) => {
-			return await tx
-				.update(gamesTable)
-				.set({ stateJSON: newGameState })
-				.where(
-					and(
-						eq(gamesTable.id, userInfo.gameId),
-						eq(gamesTable.stateVersion, stateVersion),
-					),
-				)
-				.returning();
-		});
-
-		if (!updateResult) {
-			throw new Error("Game state out of sync");
-		}
-
-		return newGameState;
+		return await updateGameState(
+			{
+				...gameState,
+				actionCount: gameState.actionCount - 1,
+				board: revealTileHelper(gameState.board, currentPlayer),
+			} satisfies GameState,
+			userInfo.gameId,
+			stateVersion,
+		);
 	});
 
 export const endTurn = createServerFn({ method: "POST" })
@@ -377,27 +387,12 @@ export const endTurn = createServerFn({ method: "POST" })
 	.handler(async ({ data: { stateVersion }, context: { token } }) => {
 		const { gameState, userInfo } = await turnValidation(token);
 
-		const newGameState: GameState = {
-			...gameState,
-			players: passTurn(gameState.players),
-		};
-
-		const [updateResult] = await db.transaction(async (tx) => {
-			return await tx
-				.update(gamesTable)
-				.set({ stateJSON: newGameState })
-				.where(
-					and(
-						eq(gamesTable.id, userInfo.gameId),
-						eq(gamesTable.stateVersion, stateVersion),
-					),
-				)
-				.returning();
-		});
-
-		if (!updateResult) {
-			throw new Error("Game state out of sync");
-		}
-
-		return newGameState;
+		return await updateGameState(
+			{
+				...gameState,
+				players: passTurn(gameState.players),
+			} satisfies GameState,
+			userInfo.gameId,
+			stateVersion,
+		);
 	});
