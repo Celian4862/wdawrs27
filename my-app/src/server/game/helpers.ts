@@ -3,7 +3,6 @@ import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "#/db";
 import { gamesTable, usersTable } from "#/db/schema";
-import { redis } from "#/lib/redis";
 import { cookieMiddleware, isAdminMiddleware } from "#/middleware/auth";
 import { hurricaneId } from "../board/data";
 import {
@@ -20,18 +19,9 @@ import {
 	passTurn,
 	shufflePlayers,
 } from "../player/helpers";
-import { oneDayInSeconds } from "../shared/data";
 import { generateGameId } from "../shared/helpers";
 import { adminOnlyMessage } from "./data";
 import type { GameInfo, GameState, GameStatus, UserInfo } from "./types";
-
-async function setRedisCache(gameId: string, newGameState: GameState) {
-	await redis.setex(
-		`url:${gameId}`,
-		oneDayInSeconds,
-		JSON.stringify(newGameState),
-	);
-}
 
 export const getUserSessionStatus = createServerFn({ method: "GET" })
 	.middleware([cookieMiddleware])
@@ -183,9 +173,6 @@ export const setupGame = createServerFn({ method: "POST" })
 				role: roles[0],
 			});
 
-			// Cache initial state to Redis as well for fast reads
-			await setRedisCache(newGameId, gameState);
-
 			return gameSession;
 		},
 	);
@@ -239,7 +226,6 @@ export const deleteGame = createServerFn({ method: "POST" })
 		}
 
 		await db.delete(gamesTable).where(eq(gamesTable.id, gameId));
-		await redis.del(`url:${gameId}`);
 	});
 
 export const startGame = createServerFn({ method: "POST" })
@@ -270,22 +256,6 @@ export const getGameInfo = createServerFn({ method: "GET" })
 				throw new Error("Game not found");
 			}
 
-			// Try reading from Redis Cache first
-			const cachedGameState = await redis.getex(
-				`url:${gameId}`,
-				"EX",
-				oneDayInSeconds,
-			);
-
-			if (cachedGameState) {
-				return {
-					...(JSON.parse(cachedGameState) as GameState),
-					isAdmin,
-					...stateVersion,
-				};
-			}
-
-			// Fallback to Turso DB
 			const [queriedGame] = await db
 				.select({ stateJSON: gamesTable.stateJSON })
 				.from(gamesTable)
@@ -296,9 +266,6 @@ export const getGameInfo = createServerFn({ method: "GET" })
 			}
 
 			const gameState = queriedGame.stateJSON;
-
-			// Cache back to Redis for subsequent reads
-			await setRedisCache(gameId, gameState);
 
 			return {
 				...gameState,
@@ -395,8 +362,6 @@ export const revealTile = createServerFn({ method: "POST" })
 			throw new Error("Game state out of sync");
 		}
 
-		await setRedisCache(userInfo.gameId, newGameState);
-
 		return newGameState;
 	});
 
@@ -445,8 +410,6 @@ export const endTurn = createServerFn({ method: "POST" })
 		if (!updateResult) {
 			throw new Error("Game state out of sync");
 		}
-
-		await setRedisCache(userInfo.gameId, newGameState);
 
 		return newGameState;
 	});
