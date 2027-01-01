@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { Fragment } from "react/jsx-runtime";
 import { hurricaneId } from "#/server/board/data";
 import {
@@ -11,9 +12,11 @@ import type {
 	PartOrientation,
 	TileStatus,
 } from "#/server/board/types";
+import { movePlayer } from "#/server/game/helpers";
 import type { GameAction } from "#/server/game/types";
 import { getCurrentPlayer } from "#/server/player/helpers";
 import type { ActivePlayer, PlayerState } from "#/server/player/types";
+import { useGameStateMutationConfig } from "./helpers";
 import PawnCircle from "./PawnCircle";
 
 export const tileColors: Record<TileStatus, string> = {
@@ -32,6 +35,8 @@ export const tileColors: Record<TileStatus, string> = {
 };
 
 export default function Board({
+	gameId,
+	stateVersion,
 	board,
 	selectedAction,
 	players,
@@ -39,6 +44,8 @@ export default function Board({
 	hasNoActions,
 	className = "",
 }: {
+	gameId: string;
+	stateVersion: number;
 	board: BoardType;
 	selectedAction: GameAction;
 	players: PlayerState;
@@ -46,6 +53,13 @@ export default function Board({
 	hasNoActions: boolean;
 	className?: string;
 }) {
+	const { mutationConfig, isAnyGameActionPending } =
+		useGameStateMutationConfig(gameId);
+	const mutation = useMutation({
+		mutationFn: movePlayer,
+		...mutationConfig,
+	});
+
 	const currentPlayer = getCurrentPlayer(players);
 	const currentTileIndex = getCurrentTileIndex(board, currentPlayer);
 	const neighboringTilePositions = findNeighboring(board, currentPlayer);
@@ -87,7 +101,21 @@ export default function Board({
 						) : (
 							<button
 								type="button"
-								disabled={!selectedAction || validTile || hasNoActions}
+								disabled={
+									!selectedAction ||
+									validTile ||
+									hasNoActions ||
+									isAnyGameActionPending
+								}
+								onClick={() => {
+									if (mutation.isPending) {
+										return;
+									}
+
+									mutation.mutate({
+										data: { targetTileId: tile.id, stateVersion },
+									});
+								}}
 								className={`relative aspect-square rounded-lg border ease-in-out hover:duration-250 active:duration-100 motion-safe:transition-all ${
 									isMoveOrRemoveAction
 										? validTile

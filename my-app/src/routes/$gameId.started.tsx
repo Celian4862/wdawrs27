@@ -100,6 +100,8 @@ function RouteComponent() {
 				<div className="flex min-h-0 flex-1 items-center justify-center">
 					{gameState.players.length > 0 && (
 						<Board
+							gameId={gameId}
+							stateVersion={gameState.stateVersion}
 							board={gameState.board}
 							selectedAction={selectedAction}
 							players={gameState.players}

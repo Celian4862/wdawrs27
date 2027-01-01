@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -12,7 +13,7 @@ import {
 import { Button } from "#/components/ui/button";
 import { endTurn } from "#/server/game/helpers";
 import type { HurricaneDrawStatus } from "#/server/game/types";
-import { useMutateGameState } from "./helpers";
+import { useGameStateMutationConfig } from "./helpers";
 
 export default function EndTurnModal({
 	gameId,
@@ -25,10 +26,12 @@ export default function EndTurnModal({
 	isYou: boolean;
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
-	const { mutation, isAnyGameActionPending } = useMutateGameState(
-		gameId,
-		endTurn,
-	);
+	const { mutationConfig, isAnyGameActionPending } =
+		useGameStateMutationConfig(gameId);
+	const mutation = useMutation({
+		mutationFn: endTurn,
+		...mutationConfig,
+	});
 
 	return (
 		<AlertDialog>
