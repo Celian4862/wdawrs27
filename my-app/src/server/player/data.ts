@@ -34,6 +34,8 @@ export const playerRoles = {
 	},
 } as const;
 
+export const currentPlayerIndex = 0;
+
 export const roleKeys = Object.keys(
 	playerRoles,
 ) as (keyof typeof playerRoles)[];

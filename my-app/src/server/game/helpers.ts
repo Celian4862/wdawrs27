@@ -1,11 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { and, count, eq } from "drizzle-orm";
+import { produce } from "immer";
 import { z } from "zod";
 import { db } from "#/db";
 import { gamesTable, usersTable } from "#/db/schema";
 import { cookieMiddleware, isAdminMiddleware } from "#/middleware/auth";
 import { hurricaneId } from "../board/data";
 import {
+	findNeighboring,
 	getCurrentTileIndex,
 	revealTileHelper,
 	shuffleBoard,
@@ -13,6 +15,7 @@ import {
 import { difficulties } from "../hurricane/data";
 import { setHurricaneMeter, shuffleHurricaneDeck } from "../hurricane/helpers";
 import { shuffleItemCards } from "../item/helpers";
+import { currentPlayerIndex } from "../player/data";
 import {
 	assignPlayers,
 	getCurrentPlayer,
@@ -350,6 +353,45 @@ async function updateGameState(
 
 	return newGameState;
 }
+
+export const movePlayer = createServerFn({ method: "POST" })
+	.middleware([cookieMiddleware])
+	.validator(
+		z.object({
+			targetTileId: z.number().min(0).max(24),
+			stateVersion: z.number().min(0),
+		}),
+	)
+	.handler(
+		async ({ data: { targetTileId, stateVersion }, context: { token } }) => {
+			const { gameState, userInfo, currentPlayer } =
+				await turnValidation(token);
+			const targetTileIndex = gameState.board.findIndex(
+				(tile) => tile.id === targetTileId,
+			);
+
+			if (gameState.actionCount <= 0) {
+				throw new Error("No more actions!");
+			}
+
+			if (
+				!findNeighboring(gameState.board, currentPlayer).includes(
+					targetTileIndex,
+				)
+			) {
+				throw new Error("Invalid target tile");
+			}
+
+			return await updateGameState(
+				produce(gameState, (draft) => {
+					draft.actionCount--;
+					draft.players[currentPlayerIndex].tileId = targetTileId;
+				}),
+				userInfo.gameId,
+				stateVersion,
+			);
+		},
+	);
 
 export const revealTile = createServerFn({ method: "POST" })
 	.middleware([cookieMiddleware])
