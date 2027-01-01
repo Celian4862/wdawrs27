@@ -1,9 +1,4 @@
 import {
-	useIsMutating,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
-import {
 	AlertDialog,
 	AlertDialogAction,
 	AlertDialogCancel,
@@ -17,6 +12,7 @@ import {
 import { Button } from "#/components/ui/button";
 import { endTurn } from "#/server/game/helpers";
 import type { HurricaneDrawStatus } from "#/server/game/types";
+import { useMutateGameState } from "./helpers";
 
 export default function EndTurnModal({
 	gameId,
@@ -29,22 +25,10 @@ export default function EndTurnModal({
 	isYou: boolean;
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
-	const queryClient = useQueryClient();
-	const gameKey = ["game", gameId];
-	const mutation = useMutation({
-		mutationFn: endTurn,
-		onMutate: async () => {
-			await queryClient.cancelQueries({ queryKey: gameKey });
-		},
-		onSuccess: (updatedGameState) => {
-			queryClient.setQueryData(gameKey, updatedGameState);
-		},
-		onError: (err) => {
-			console.error(err.message);
-			queryClient.invalidateQueries({ queryKey: gameKey });
-		},
-	});
-	const isAnyGameActionPending = useIsMutating({ mutationKey: gameKey }) > 0;
+	const { mutation, isAnyGameActionPending } = useMutateGameState(
+		gameId,
+		endTurn,
+	);
 
 	return (
 		<AlertDialog>

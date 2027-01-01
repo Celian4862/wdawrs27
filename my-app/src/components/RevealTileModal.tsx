@@ -1,9 +1,4 @@
 import {
-	useIsMutating,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
-import {
 	AlertDialog,
 	AlertDialogAction,
 	AlertDialogCancel,
@@ -17,6 +12,7 @@ import {
 import { Button } from "#/components/ui/button";
 import { revealTile } from "#/server/game/helpers";
 import type { HurricaneDrawStatus } from "#/server/game/types";
+import { sendMutation, useMutateGameState } from "./helpers";
 
 export default function RevealTileModal({
 	gameId,
@@ -33,22 +29,10 @@ export default function RevealTileModal({
 	stateVersion: number;
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
-	const queryClient = useQueryClient();
-	const gameKey = ["game", gameId];
-	const mutation = useMutation({
-		mutationFn: revealTile,
-		onMutate: async () => {
-			await queryClient.cancelQueries({ queryKey: gameKey });
-		},
-		onSuccess: (updatedGameState) => {
-			queryClient.setQueryData(gameKey, updatedGameState);
-		},
-		onError: (err) => {
-			console.error(err.message);
-			queryClient.invalidateQueries({ queryKey: gameKey });
-		},
-	});
-	const isAnyGameActionPending = useIsMutating({ mutationKey: gameKey }) > 0;
+	const { mutation, isAnyGameActionPending } = useMutateGameState(
+		gameId,
+		revealTile,
+	);
 	const disabled =
 		!isYou ||
 		mutation.isPending ||
@@ -87,10 +71,7 @@ export default function RevealTileModal({
 					<AlertDialogAction
 						disabled={disabled}
 						onClick={() => {
-							if (mutation.isPending) {
-								return;
-							}
-							mutation.mutate({ data: { stateVersion } });
+							sendMutation(mutation, stateVersion);
 						}}
 						className="bg-green-700 hover:bg-green-600 active:brightness-50"
 					>
