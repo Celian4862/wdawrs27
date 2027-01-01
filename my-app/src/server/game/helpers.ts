@@ -375,7 +375,7 @@ export const revealTile = createServerFn({ method: "POST" })
 				...gameState,
 				actionCount: gameState.actionCount - 1,
 				board: revealTileHelper(gameState.board, currentPlayer),
-			} satisfies GameState,
+			},
 			userInfo.gameId,
 			stateVersion,
 		);
@@ -391,7 +391,7 @@ export const endTurn = createServerFn({ method: "POST" })
 			{
 				...gameState,
 				players: passTurn(gameState.players),
-			} satisfies GameState,
+			},
 			userInfo.gameId,
 			stateVersion,
 		);
