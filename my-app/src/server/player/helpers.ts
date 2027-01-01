@@ -1,7 +1,7 @@
 import { produce } from "immer";
 import type { ItemKey } from "../item/types";
 import { shuffle } from "../shared/helpers";
-import { playerRoles, roleKeys } from "./data";
+import { currentPlayerIndex, playerRoles, roleKeys } from "./data";
 import type {
 	ActivePlayer,
 	PlayerInventory,
@@ -66,7 +66,7 @@ export function findPlayer(players: PlayerState, targetRole: RoleKey) {
 }
 
 export function getCurrentPlayer(players: PlayerState): ActivePlayer {
-	return players[0];
+	return players[currentPlayerIndex];
 }
 
 /**
