@@ -54,6 +54,10 @@ export default function ActionPanel({
 		throw new Error("Current tile is invalid");
 	}
 
+	if (actionCount <= 0) {
+		setSelectedAction(null);
+	}
+
 	const actions: ActionType[] = [
 		{
 			name: "Move",

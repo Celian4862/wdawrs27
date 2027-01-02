@@ -432,6 +432,7 @@ export const endTurn = createServerFn({ method: "POST" })
 		return await updateGameState(
 			{
 				...gameState,
+				actionCount: 4,
 				players: passTurn(gameState.players),
 			},
 			userInfo.gameId,

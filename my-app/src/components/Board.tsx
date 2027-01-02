@@ -103,7 +103,7 @@ export default function Board({
 								type="button"
 								disabled={
 									!selectedAction ||
-									validTile ||
+									!validTile ||
 									hasNoActions ||
 									isAnyGameActionPending
 								}
