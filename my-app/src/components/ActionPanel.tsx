@@ -2,7 +2,7 @@ import { hurricaneId } from "#/server/board/data";
 import {
 	findNeighboring,
 	findSandPoints,
-	getCurrentTileIndex,
+	getCurrentPlayerTileIndex,
 } from "#/server/board/helpers";
 import type { Board } from "#/server/board/types";
 import type {
@@ -47,22 +47,21 @@ export default function ActionPanel({
 	hurricaneDrawStatus: HurricaneDrawStatus;
 }) {
 	const currentPlayer = getCurrentPlayer(players);
-	const currentTileIndex = getCurrentTileIndex(board, currentPlayer);
+	const currentPlayerTileIndex = getCurrentPlayerTileIndex(
+		board,
+		currentPlayer,
+	);
 	const hasNoActions = actionCount === 0;
 
-	if (board[currentTileIndex].id === hurricaneId) {
+	if (board[currentPlayerTileIndex].id === hurricaneId) {
 		throw new Error("Current tile is invalid");
-	}
-
-	if (actionCount <= 0) {
-		setSelectedAction(null);
 	}
 
 	const actions: ActionType[] = [
 		{
 			name: "Move",
 			disableCondition:
-				board[currentTileIndex].sandPoints > 1 &&
+				board[currentPlayerTileIndex].sandPoints > 1 &&
 				hikerPlayer?.tileId !== currentPlayer.tileId,
 		},
 		{
@@ -70,21 +69,21 @@ export default function ActionPanel({
 			disableCondition:
 				findSandPoints(
 					board,
-					currentTileIndex,
+					currentPlayerTileIndex,
 					findNeighboring(board, currentPlayer),
 				).length === 0,
 		},
 		{
 			name: "Collect Part",
 			disableCondition:
-				board[currentTileIndex].parts.length === 0 ||
-				!board[currentTileIndex].revealed,
+				board[currentPlayerTileIndex].parts.length === 0 ||
+				!board[currentPlayerTileIndex].revealed,
 		},
 		{
 			name: "Reveal Tile",
 			disableCondition:
-				board[currentTileIndex].sandPoints > 0 ||
-				(board[currentTileIndex].revealed ?? false),
+				board[currentPlayerTileIndex].sandPoints > 0 ||
+				(board[currentPlayerTileIndex].revealed ?? false),
 		},
 	];
 
@@ -146,8 +145,8 @@ export default function ActionPanel({
 											isYou={isYou}
 											hasNoActions={hasNoActions}
 											revealed={
-												board[currentTileIndex].id !== 12 &&
-												board[currentTileIndex].revealed
+												board[currentPlayerTileIndex].id !== 12 &&
+												board[currentPlayerTileIndex].revealed
 											}
 											stateVersion={stateVersion}
 											hurricaneDrawStatus={hurricaneDrawStatus}

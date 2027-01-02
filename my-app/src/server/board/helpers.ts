@@ -13,7 +13,7 @@ import {
 import type { Board, HintTile, OtherRevTile, RevSandTile, Tile } from "./types";
 
 export function revealTileHelper(board: Board, currentPlayer: ActivePlayer) {
-	const currentTileIndex = getCurrentTileIndex(board, currentPlayer);
+	const currentTileIndex = getCurrentPlayerTileIndex(board, currentPlayer);
 	return produce(board, (draft) => {
 		if (draft[currentTileIndex].id === hurricaneId) {
 			return;
@@ -22,8 +22,16 @@ export function revealTileHelper(board: Board, currentPlayer: ActivePlayer) {
 	});
 }
 
+/**
+ * Returns tile positions of all neighboring tiles
+ * @param board Array of tiles
+ * @param player The player to reference
+ * @returns Array of numeric tile positions
+ */
 export function findNeighboring(board: Board, player: ActivePlayer) {
-	const [mainRow, mainCol] = toCoordinates(getCurrentTileIndex(board, player));
+	const [mainRow, mainCol] = toCoordinates(
+		getCurrentPlayerTileIndex(board, player),
+	);
 	const isTraveler = player.roleKey === "traveler";
 
 	const neighboring = [
@@ -46,8 +54,15 @@ export function findNeighboring(board: Board, player: ActivePlayer) {
 	);
 }
 
-export function getCurrentTileIndex(board: Board, currentPlayer: ActivePlayer) {
-	return board.findIndex((tile) => tile.id === currentPlayer.tileId);
+export function getTileIndex(board: Board, tileId: number) {
+	return board.findIndex((tile) => tile.id === tileId);
+}
+
+export function getCurrentPlayerTileIndex(
+	board: Board,
+	currentPlayer: ActivePlayer,
+) {
+	return getTileIndex(board, currentPlayer.tileId);
 }
 
 export function findSandPoints(

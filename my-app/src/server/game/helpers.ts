@@ -8,7 +8,8 @@ import { cookieMiddleware, isAdminMiddleware } from "#/middleware/auth";
 import { hurricaneId } from "../board/data";
 import {
 	findNeighboring,
-	getCurrentTileIndex,
+	getCurrentPlayerTileIndex,
+	getTileIndex,
 	revealTileHelper,
 	shuffleBoard,
 } from "../board/helpers";
@@ -329,6 +330,12 @@ async function turnValidation(token: string) {
 	return { gameState, userInfo, currentPlayer };
 }
 
+function checkActionCount(actionCount: number) {
+	if (actionCount <= 0) {
+		throw new Error("No more actions!");
+	}
+}
+
 async function updateGameState(
 	newGameState: GameState,
 	gameId: string,
@@ -366,17 +373,12 @@ export const movePlayer = createServerFn({ method: "POST" })
 		async ({ data: { targetTileId, stateVersion }, context: { token } }) => {
 			const { gameState, userInfo, currentPlayer } =
 				await turnValidation(token);
-			const targetTileIndex = gameState.board.findIndex(
-				(tile) => tile.id === targetTileId,
-			);
 
-			if (gameState.actionCount <= 0) {
-				throw new Error("No more actions!");
-			}
+			checkActionCount(gameState.actionCount);
 
 			if (
 				!findNeighboring(gameState.board, currentPlayer).includes(
-					targetTileIndex,
+					getTileIndex(gameState.board, targetTileId),
 				)
 			) {
 				throw new Error("Invalid target tile");
@@ -393,13 +395,66 @@ export const movePlayer = createServerFn({ method: "POST" })
 		},
 	);
 
+export const removeSand = createServerFn({ method: "POST" })
+	.middleware([cookieMiddleware])
+	.validator(
+		z.object({
+			targetTileId: z.number().min(0).max(24),
+			stateVersion: z.number().min(0),
+		}),
+	)
+	.handler(
+		async ({ data: { targetTileId, stateVersion }, context: { token } }) => {
+			const { gameState, userInfo, currentPlayer } =
+				await turnValidation(token);
+
+			checkActionCount(gameState.actionCount);
+
+			if (
+				![
+					...findNeighboring(gameState.board, currentPlayer),
+					getCurrentPlayerTileIndex(gameState.board, currentPlayer),
+				].includes(getTileIndex(gameState.board, targetTileId))
+			) {
+				throw new Error("Invalid target tile");
+			}
+
+			const targetTileIndex = getTileIndex(gameState.board, targetTileId);
+
+			if (gameState.board[targetTileIndex].id === 12) {
+				throw new Error("Invalid target tile");
+			}
+
+			if (gameState.board[targetTileIndex].sandPoints <= 0) {
+				throw new Error("No sand points to remove");
+			}
+
+			return await updateGameState(
+				produce(gameState, (draft) => {
+					if (draft.board[targetTileIndex].id === 12) {
+						return;
+					}
+
+					if (draft.board[targetTileIndex].sandPoints <= 0) {
+						return;
+					}
+
+					draft.actionCount--;
+					draft.board[targetTileIndex].sandPoints--;
+				}),
+				userInfo.gameId,
+				stateVersion,
+			);
+		},
+	);
+
 export const revealTile = createServerFn({ method: "POST" })
 	.middleware([cookieMiddleware])
 	.validator(z.object({ stateVersion: z.number().min(0) }))
 	.handler(async ({ data: { stateVersion }, context: { token } }) => {
 		const { gameState, userInfo, currentPlayer } = await turnValidation(token);
 
-		const currentTileIndex = getCurrentTileIndex(
+		const currentTileIndex = getCurrentPlayerTileIndex(
 			gameState.board,
 			currentPlayer,
 		);

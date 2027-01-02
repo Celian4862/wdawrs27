@@ -91,6 +91,10 @@ function RouteComponent() {
 		return;
 	}
 
+	if (gameState.actionCount <= 0 && selectedAction !== null) {
+		setSelectedAction(null);
+	}
+
 	const hikerPlayer = findPlayer(gameState.players, "hiker");
 
 	return (

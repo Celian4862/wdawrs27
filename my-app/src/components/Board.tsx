@@ -4,7 +4,7 @@ import { hurricaneId } from "#/server/board/data";
 import {
 	findNeighboring,
 	findSandPoints,
-	getCurrentTileIndex,
+	getCurrentPlayerTileIndex,
 } from "#/server/board/helpers";
 import type {
 	Board as BoardType,
@@ -12,7 +12,7 @@ import type {
 	PartOrientation,
 	TileStatus,
 } from "#/server/board/types";
-import { movePlayer } from "#/server/game/helpers";
+import { movePlayer, removeSand } from "#/server/game/helpers";
 import type { GameAction } from "#/server/game/types";
 import { getCurrentPlayer } from "#/server/player/helpers";
 import type { ActivePlayer, PlayerState } from "#/server/player/types";
@@ -55,13 +55,17 @@ export default function Board({
 }) {
 	const { mutationConfig, isAnyGameActionPending } =
 		useGameStateMutationConfig(gameId);
-	const mutation = useMutation({
+	const moveMutation = useMutation({
 		mutationFn: movePlayer,
+		...mutationConfig,
+	});
+	const removeSandMutation = useMutation({
+		mutationFn: removeSand,
 		...mutationConfig,
 	});
 
 	const currentPlayer = getCurrentPlayer(players);
-	const currentTileIndex = getCurrentTileIndex(board, currentPlayer);
+	const currentTileIndex = getCurrentPlayerTileIndex(board, currentPlayer);
 	const neighboringTilePositions = findNeighboring(board, currentPlayer);
 	const isMoveOrRemoveAction =
 		selectedAction === "Move" || selectedAction === "Remove Sand";
@@ -108,13 +112,21 @@ export default function Board({
 									isAnyGameActionPending
 								}
 								onClick={() => {
-									if (mutation.isPending) {
+									if (moveMutation.isPending || removeSandMutation.isPending) {
 										return;
 									}
 
-									mutation.mutate({
-										data: { targetTileId: tile.id, stateVersion },
-									});
+									switch (selectedAction) {
+										case "Move":
+											moveMutation.mutate({
+												data: { targetTileId: tile.id, stateVersion },
+											});
+											break;
+										case "Remove Sand":
+											removeSandMutation.mutate({
+												data: { targetTileId: tile.id, stateVersion },
+											});
+									}
 								}}
 								className={`relative aspect-square rounded-lg border ease-in-out hover:duration-250 active:duration-100 motion-safe:transition-all ${
 									isMoveOrRemoveAction
