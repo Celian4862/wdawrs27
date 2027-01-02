@@ -23,7 +23,7 @@ export const playerRoles = {
 	weatherForecaster: {
 		title: "Weather Forecaster",
 		ability:
-			"Can use an action to look at the next set of hurricane cards and optionally defer one card to the end of the deck. Can use an action to draw one less storm card.",
+			"Can use an action to look at the next set of hurricane cards and optionally defer one card to the end of the deck. Can use an action to draw one less hurricane card.",
 		maxWater: 4,
 	},
 	waterDispenser: {
